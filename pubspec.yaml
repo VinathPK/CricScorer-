@@ -1,0 +1,33 @@
+name: cricScorer
+description: Cricket Scoring App
+
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.2
+  firebase_core: ^2.24.2
+  cloud_firestore: ^4.14.0
+  flutter_colorpicker: ^1.0.3
+  intl: ^0.20.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - lib/assets/homepagebackground.png
+    - lib/assets/background.png
+    - lib/assets/new game logo.png
+    - lib/assets/players.logo.png
+    - lib/assets/teams logo.png
+    - lib/assets/match history logo.png
