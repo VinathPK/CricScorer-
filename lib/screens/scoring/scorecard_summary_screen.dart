@@ -27,6 +27,22 @@ class _ScorecardSummaryScreenState extends State<ScorecardSummaryScreen> {
     _selectedIndex = 0;
   }
 
+  Color _primaryColor(Team t) {
+    try {
+      return Color(int.parse(t.primaryColor.replaceFirst('#', '0xFF')));
+    } catch (_) {
+      return const Color(0xFF1B5E20);
+    }
+  }
+
+  Color _secondaryColor(Team t) {
+    try {
+      return Color(int.parse(t.secondaryColor.replaceFirst('#', '0xFF')));
+    } catch (_) {
+      return Colors.white;
+    }
+  }
+
   Innings get _visibleInnings => widget.match.innings[_selectedIndex];
   
   // Actually, wait, if the match has 2 innings, the match is over.
@@ -42,7 +58,19 @@ class _ScorecardSummaryScreenState extends State<ScorecardSummaryScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black),
+        leading: Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: GestureDetector(
+            onTap: () => Navigator.pop(context),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.black,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.arrow_back, color: Colors.white, size: 24),
+            ),
+          ),
+        ),
         title: const Text('Scorecard', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
       ),
       body: DecoratedBackground(
@@ -55,17 +83,32 @@ class _ScorecardSummaryScreenState extends State<ScorecardSummaryScreen> {
               _buildTeamToggles(),
               Expanded(
                 child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildBattingTable(_visibleInnings),
-                      _buildFoW(_visibleInnings),
-                      _buildBowlingTable(_visibleInnings),
-                      const SizedBox(height: 32),
-                    ],
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias, // So that the headers don't bleed out of rounded corners
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildBattingTable(_visibleInnings),
+                        _buildFoW(_visibleInnings),
+                        _buildBowlingTable(_visibleInnings),
+                      ],
+                    ),
                   ),
                 ),
               ),
+              const SizedBox(height: 16),
               _buildActionButton(),
             ],
           ),
@@ -215,8 +258,8 @@ class _ScorecardSummaryScreenState extends State<ScorecardSummaryScreen> {
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 2),
-      width: 26,
-      height: 26,
+      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(4),
@@ -237,14 +280,14 @@ class _ScorecardSummaryScreenState extends State<ScorecardSummaryScreen> {
       child: Row(
         children: [
           _buildToggleButton(
-            title: widget.match.innings[0].battingTeam.name,
+            team: widget.match.innings[0].battingTeam,
             isSelected: _selectedIndex == 0,
             onTap: () => setState(() => _selectedIndex = 0),
           ),
           if (widget.match.innings.length > 1) ...[
             const SizedBox(width: 8),
             _buildToggleButton(
-              title: widget.match.innings[1].battingTeam.name,
+              team: widget.match.innings[1].battingTeam,
               isSelected: _selectedIndex == 1,
               onTap: () => setState(() => _selectedIndex = 1),
             ),
@@ -254,20 +297,34 @@ class _ScorecardSummaryScreenState extends State<ScorecardSummaryScreen> {
     );
   }
 
-  Widget _buildToggleButton({required String title, required bool isSelected, required VoidCallback onTap}) {
+  Widget _buildToggleButton({required Team team, required bool isSelected, required VoidCallback onTap}) {
+    final primary = _primaryColor(team);
+    final secondary = _secondaryColor(team);
+    
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.black : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          border: isSelected ? null : Border.all(color: Colors.green.shade800, width: 1.5),
+          color: isSelected ? primary : Colors.white.withOpacity(0.5),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? primary : primary.withOpacity(0.3),
+            width: 2,
+          ),
+          boxShadow: isSelected ? [
+            BoxShadow(
+              color: primary.withOpacity(0.4),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            )
+          ] : [],
         ),
         child: Text(
-          title,
+          team.name,
           style: TextStyle(
-            color: isSelected ? Colors.white : Colors.black,
+            color: isSelected ? secondary : Colors.black87,
             fontWeight: FontWeight.bold,
             fontSize: 14,
           ),
@@ -281,12 +338,25 @@ class _ScorecardSummaryScreenState extends State<ScorecardSummaryScreen> {
       children: [
         Container(
           width: double.infinity,
-          color: const Color(0xFFD4D4D4),
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          decoration: BoxDecoration(
+            color: _primaryColor(innings.battingTeam),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           alignment: Alignment.center,
           child: Text(
-            innings.battingTeam.name,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.black),
+            innings.battingTeam.name.toUpperCase(),
+            style: TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 16,
+                letterSpacing: 1.2,
+                color: _secondaryColor(innings.battingTeam)),
           ),
         ),
         Container(
@@ -484,12 +554,25 @@ class _ScorecardSummaryScreenState extends State<ScorecardSummaryScreen> {
       children: [
         Container(
           width: double.infinity,
-          color: const Color(0xFFD4D4D4),
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          decoration: BoxDecoration(
+            color: _primaryColor(innings.bowlingTeam),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           alignment: Alignment.center,
           child: Text(
-            innings.bowlingTeam.name,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.black),
+            innings.bowlingTeam.name.toUpperCase(),
+            style: TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 16,
+                letterSpacing: 1.2,
+                color: _secondaryColor(innings.bowlingTeam)),
           ),
         ),
         Container(

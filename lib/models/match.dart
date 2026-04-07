@@ -27,9 +27,24 @@ class BallEvent {
   });
 
   String get displayText {
-    if (isWicket) return 'W';
-    if (extraType == ExtraType.wide) return 'Wd';
-    if (extraType == ExtraType.noBall) return 'Nb';
+    if (isWicket) {
+      if (runs > 0) return 'W+$runs';
+      return 'W';
+    }
+    if (extraType == ExtraType.wide) {
+      if (runs > 0) return 'Wd+$runs';
+      return 'Wd';
+    }
+    if (extraType == ExtraType.noBall) {
+      if (runs > 0) return 'Nb+$runs';
+      return 'Nb';
+    }
+    if (extraType == ExtraType.legByes) {
+      return '${runs}lb';
+    }
+    if (extraType == ExtraType.byes) {
+      return '${runs}b';
+    }
     if (runs == 6) return '6';
     if (runs == 4) return '4';
     if (runs == 0) return '.';

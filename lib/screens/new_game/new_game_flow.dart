@@ -6,6 +6,7 @@ import '../../models/team.dart';
 import '../../models/player.dart';
 import '../widgets/trapezoid_painter.dart';
 import '../../windows/create_team_dialog.dart';
+import '../../windows/select_captain_dialog.dart';
 import '../scoring/live_scoring_screen.dart';
 import '../../widgets/app_click_effect.dart';
 import 'dart:ui';
@@ -643,7 +644,25 @@ class _ChooseTeamDialogState extends State<_ChooseTeamDialog> {
   }
 
   void _selectTeam(BuildContext context, Team team) async {
-    // Resolve players (may show trimming dialog if over limit)
+    // 1. Ensure team has a captain
+    if (team.captainId == null || team.captainId!.isEmpty) {
+      final newCaptain = await showDialog<Player>(
+        context: context,
+        barrierDismissible: false, // Force selection
+        builder: (_) => SelectCaptainDialog(
+          players: team.players,
+          teamName: team.name,
+        ),
+      );
+      
+      if (newCaptain == null) return; // User cancelled select captain dialog
+
+      // Update the team in AppState permanently
+      team.captainId = newCaptain.id;
+      await _appState.updateTeam(team);
+    }
+
+    // 2. Resolve players (may show trimming dialog if over limit)
     final players = await _resolvePlayersForTeam(team);
     if (players == null) return; // user dismissed the player selection dialog
 

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import '../auth_service.dart';
+import '../app_state.dart';
+import '../firebase_service.dart';
 import '../widgets/app_click_effect.dart';
 import 'new_game/new_game_flow.dart';
 import 'players/players_screen.dart';
@@ -27,7 +30,7 @@ class HomeScreen extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.topRight,
                   child: AppClickEffect(
-                    onTap: () => _showAboutDialog(context),
+                    onTap: () => _showAccountDialog(context),
                     child: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
@@ -35,7 +38,7 @@ class HomeScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                         color: Colors.white.withAlpha(200),
                       ),
-                      child: const Icon(Icons.settings, size: 24),
+                      child: const Icon(Icons.account_circle, size: 24),
                     ),
                   ),
                 ),
@@ -52,10 +55,10 @@ class HomeScreen extends StatelessWidget {
 
   Widget _buildMenuItems(BuildContext context) {
     final items = [
-      {'label': 'New Game', 'active': true, 'image': 'lib/assets/new game logo.png'},
-      {'label': 'Players', 'active': true, 'image': 'lib/assets/players.logo.png'},
-      {'label': 'Teams', 'active': true, 'image': 'lib/assets/teams logo.png'},
-      {'label': 'Match History', 'active': true, 'image': 'lib/assets/match history logo.png'},
+      {'label': 'New Game', 'active': true, 'image': 'lib/assets/new game logo.webp'},
+      {'label': 'Players', 'active': true, 'image': 'lib/assets/players.logo.webp'},
+      {'label': 'Teams', 'active': true, 'image': 'lib/assets/teams logo.webp'},
+      {'label': 'Match History', 'active': true, 'image': 'lib/assets/match history logo.webp'},
     ];
 
     return Column(
@@ -183,7 +186,10 @@ class HomeScreen extends StatelessWidget {
     }
   }
 
-  void _showAboutDialog(BuildContext context) {
+  void _showAccountDialog(BuildContext context) {
+    final user = AuthService().currentUser;
+    final email = user?.email ?? 'Unknown';
+
     showDialog(
       context: context,
       builder: (context) => Dialog(
@@ -201,6 +207,7 @@ class HomeScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // ── Profile icon ──
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -208,42 +215,38 @@ class HomeScreen extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.info_outline,
+                  Icons.account_circle,
                   size: 48,
                   color: Color(0xFF8B0000),
                 ),
               ),
-              const SizedBox(height: 20),
-              const Text(
-                'CricScorer',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Created by',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-              const Text(
-                'Vinath P K',
-                style: TextStyle(
-                  fontSize: 20,
+              const SizedBox(height: 16),
+              // ── User email ──
+              Text(
+                email,
+                style: const TextStyle(
+                  fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF8B0000),
+                  color: Color(0xFF1A1A1A),
                 ),
+                textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
+              // ── Sign Out button ──
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(context);
+                    AppState().reset();
+                    FirebaseService().clearUserId();
+                    await AuthService().signOut();
+                  },
+                  icon: const Icon(Icons.logout, size: 18),
+                  label: const Text(
+                    'Sign Out',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF8B0000),
                     foregroundColor: Colors.white,
@@ -252,10 +255,16 @@ class HomeScreen extends StatelessWidget {
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
-                  child: const Text(
-                    'Wonderful!',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              // ── Created by credit ──
+              Text(
+                'Created by Vinath P K',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey.shade400,
+                  fontWeight: FontWeight.w400,
                 ),
               ),
             ],

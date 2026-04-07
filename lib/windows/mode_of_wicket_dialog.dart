@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 class ModeOfWicketDialog extends StatefulWidget {
-  const ModeOfWicketDialog({super.key});
+  final bool isFreeHitOrNoBall;
+  const ModeOfWicketDialog({super.key, this.isFreeHitOrNoBall = false});
 
-  static Future<String?> show(BuildContext context) {
+  static Future<String?> show(BuildContext context, {bool isFreeHitOrNoBall = false}) {
     return showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const ModeOfWicketDialog(),
+      builder: (_) => ModeOfWicketDialog(isFreeHitOrNoBall: isFreeHitOrNoBall),
     );
   }
 
@@ -92,10 +93,11 @@ class _ModeOfWicketDialogState extends State<ModeOfWicketDialog> {
   }
 
   Widget _buildModeButton(String title) {
+    final bool isDisabled = widget.isFreeHitOrNoBall && title != 'Run Out';
     final isSelected = _selectedMode == title;
     return Expanded(
       child: GestureDetector(
-        onTap: () {
+        onTap: isDisabled ? null : () {
           setState(() {
             _selectedMode = title;
           });
@@ -103,10 +105,10 @@ class _ModeOfWicketDialogState extends State<ModeOfWicketDialog> {
         child: Container(
           height: 48,
           decoration: BoxDecoration(
-            color: isSelected ? Colors.grey.shade400 : const Color(0xFFE2E2E2),
+            color: isDisabled ? const Color(0xFFD0D0D0) : (isSelected ? Colors.grey.shade400 : const Color(0xFFE2E2E2)),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: isSelected ? const Color(0xFF5A0E0E) : Colors.black87,
+              color: isDisabled ? Colors.grey.shade400 : (isSelected ? const Color(0xFF5A0E0E) : Colors.black87),
               width: isSelected ? 2.0 : 1.5,
             ),
           ),
@@ -116,7 +118,7 @@ class _ModeOfWicketDialogState extends State<ModeOfWicketDialog> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: isSelected ? const Color(0xFF5A0E0E) : Colors.black87,
+                color: isDisabled ? Colors.grey.shade500 : (isSelected ? const Color(0xFF5A0E0E) : Colors.black87),
               ),
             ),
           ),

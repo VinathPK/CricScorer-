@@ -28,6 +28,7 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   BowlerScore? _currentBowler;
   String? _lastBowlerId;
   ExtraType? _pendingExtraType;
+  bool _isFreeHitActive = false;
 
   final List<String> _fallOfWickets = [];
 
@@ -140,21 +141,22 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       event.extraType != ExtraType.wide &&
           event.extraType != ExtraType.noBall;
 
-  void _recordBall(BallEvent event) async {
+  void _recordBall(BallEvent event, {BatterScore? originalStriker}) async {
     setState(() {
       _innings.ballEvents.add(event);
 
       final legal = _isLegal(event);
 
       // ── Batter stats ──
-      if (_striker != null) {
+      final batterToCredit = originalStriker ?? _striker;
+      if (batterToCredit != null) {
         if (event.extraType == null || event.extraType == ExtraType.noBall) {
-          _striker!.runs += event.runs;
-          if (event.runs == 4) _striker!.fours++;
-          if (event.runs == 6) _striker!.sixes++;
+          batterToCredit.runs += event.runs;
+          if (event.runs == 4) batterToCredit.fours++;
+          if (event.runs == 6) batterToCredit.sixes++;
         }
       }
-      if (_striker != null && (legal || event.extraType == ExtraType.noBall)) _striker!.balls++;
+      if (batterToCredit != null && (legal || event.extraType == ExtraType.noBall)) batterToCredit.balls++;
 
       // ── Extras ──
       if (event.extraType != null) {
@@ -197,6 +199,15 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       // ── Rotate strike on odd batter runs ──
       if (event.runs % 2 != 0) {
         _rotateStrike();
+      }
+
+      if (_isFreeHitActive) {
+        if (event.extraType != ExtraType.wide && event.extraType != ExtraType.noBall) {
+          _isFreeHitActive = false;
+        }
+      }
+      if (event.extraType == ExtraType.noBall) {
+        _isFreeHitActive = true;
       }
     });
 
@@ -358,8 +369,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 3),
-      width: 28,
-      height: 28,
+      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(4),
@@ -798,7 +809,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: GestureDetector(
         onTap: () async {
-          final mode = await ModeOfWicketDialog.show(context);
+          final bool isFreeHitOrNoBall = _pendingExtraType == ExtraType.noBall || _isFreeHitActive;
+          final mode = await ModeOfWicketDialog.show(context, isFreeHitOrNoBall: isFreeHitOrNoBall);
           if (mode == null) return;
 
           WicketMode wMode;
@@ -818,7 +830,40 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           BatterScore outBatter = _striker!;
           Player? fielder;
 
+          int runOutRuns = 0;
           if (wMode == WicketMode.runOut) {
+             final runsController = TextEditingController();
+             final runsInput = await showDialog<int?>(
+               context: context,
+               builder: (_) => AlertDialog(
+                 backgroundColor: const Color(0xFFF0F0F0),
+                 shape: RoundedRectangleBorder(
+                   borderRadius: BorderRadius.circular(16),
+                   side: const BorderSide(color: Colors.black, width: 2),
+                 ),
+                 title: const Text('Runs Scored?'),
+                 content: TextField(
+                   controller: runsController,
+                   keyboardType: TextInputType.number,
+                   decoration: const InputDecoration(
+                     hintText: 'Enter completed runs',
+                     filled: true,
+                     fillColor: Colors.white,
+                     border: OutlineInputBorder(),
+                   ),
+                 ),
+                 actions: [
+                   TextButton(onPressed: () => Navigator.pop(context, null), child: const Text('Cancel')),
+                   TextButton(
+                     onPressed: () => Navigator.pop(context, int.tryParse(runsController.text) ?? 0), 
+                     child: const Text('OK', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue)),
+                   ),
+                 ],
+               ),
+             );
+             if (runsInput == null) return;
+             runOutRuns = runsInput;
+
              final selected = await SelectOutBatterDialog.show(
                 context, striker: _striker!, nonStriker: _nonStriker!
              );
@@ -887,6 +932,8 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
              if (newPlayer == null) return;
           }
 
+          final BatterScore? originalStrikerToCredit = _striker;
+
           setState(() {
              outBatter.isOut = true;
              outBatter.wicketMode = wMode;
@@ -917,10 +964,11 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
           _recordBall(BallEvent(
              isWicket: true,
              wicketMode: wMode,
+             runs: runOutRuns,
              batsmanId: outBatter.player.id,
              bowlerId: wMode == WicketMode.retiredHurt ? null : _currentBowler?.player.id,
              fielderId: fielder?.id,
-          ));
+          ), originalStriker: originalStrikerToCredit);
         },
         child: Container(
           width: double.infinity,
@@ -1012,22 +1060,27 @@ class _LiveScoringScreenState extends State<LiveScoringScreen> {
   }
 
   Widget _runButton(int runs) {
+    bool isDisabled = runs == 0 && (_pendingExtraType == ExtraType.byes || _pendingExtraType == ExtraType.legByes);
+
     return GestureDetector(
-      onTap: () => _onRun(runs),
+      onTap: isDisabled ? null : () => _onRun(runs),
       child: Container(
         height: 48,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isDisabled ? Colors.grey.shade300 : Colors.white,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFF2E7D32), width: 1.5),
+          border: Border.all(
+            color: isDisabled ? Colors.grey.shade400 : const Color(0xFF2E7D32), 
+            width: 1.5
+          ),
         ),
         child: Center(
           child: Text(
             '$runs',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF2E7D32),
+              color: isDisabled ? Colors.grey.shade500 : const Color(0xFF2E7D32),
             ),
           ),
         ),

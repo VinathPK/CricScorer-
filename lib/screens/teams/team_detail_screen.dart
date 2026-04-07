@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import '../../app_state.dart';
 import '../../models/player.dart';
 import '../../models/team.dart';
+import '../../windows/select_captain_dialog.dart';
 import '../../theme.dart';
 import '../widgets/decorated_background.dart';
+import 'team_players_screen.dart';
+import '../../widgets/app_click_effect.dart';
 
 class TeamDetailScreen extends StatefulWidget {
   final Team team;
@@ -26,7 +29,10 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
   Future<void> _changeCaptain() async {
     final newCaptain = await showDialog<Player>(
       context: context,
-      builder: (_) => _SelectCaptainDialog(players: _team.players),
+      builder: (_) => SelectCaptainDialog(
+        players: _team.players,
+        teamName: _team.name,
+      ),
     );
 
     if (newCaptain != null && newCaptain.id != _team.captainId) {
@@ -42,10 +48,46 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
     }
   }
 
+  Color _parseColor(String hex) {
+    try {
+      return Color(int.parse(hex.replaceFirst('#', '0xFF')));
+    } catch (_) {
+      return Colors.grey;
+    }
+  }
+
+  String _colorToHex(Color color) {
+    return '#${color.value.toRadixString(16).substring(2).toUpperCase()}';
+  }
+
+  Future<void> _editTeamColor(bool isPrimary) async {
+    final currentColor = _parseColor(isPrimary ? _team.primaryColor : _team.secondaryColor);
+    
+    final newColor = await showDialog<Color>(
+      context: context,
+      builder: (_) => _ColorPickerDialog(initialColor: currentColor),
+    );
+
+    if (newColor != null) {
+      setState(() {
+        if (isPrimary) {
+          _team.primaryColor = _colorToHex(newColor);
+        } else {
+          _team.secondaryColor = _colorToHex(newColor);
+        }
+      });
+      await _appState.updateTeam(_team);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${isPrimary ? 'Primary' : 'Secondary'} color updated!')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
       extendBody: true,
       extendBodyBehindAppBar: true,
       body: DecoratedBackground(
@@ -57,6 +99,7 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
               children: [
                 _buildHeader(context),
                 _buildCaptainRow(),
+                _buildColorsRow(),
                 const SizedBox(height: 20),
                 _buildStatsCards(),
                 const SizedBox(height: 24),
@@ -114,6 +157,95 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
     );
   }
 
+  Widget _buildColorsRow() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.9),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.black12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('TEAM COLORS',
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildColorTile(
+                    'Primary',
+                    _parseColor(_team.primaryColor),
+                    () => _editTeamColor(true),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildColorTile(
+                    'Secondary',
+                    _parseColor(_team.secondaryColor),
+                    () => _editTeamColor(false),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildColorTile(String label, Color color, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(0.03),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.black.withOpacity(0.05)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.black12),
+                boxShadow: [
+                  BoxShadow(
+                    color: color.withOpacity(0.3),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  )
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  const Text('Edit', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF8B0000))),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeader(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.all(16.0),
@@ -136,6 +268,36 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
               _team.name,
               style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
               overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 12),
+          AppClickEffect(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => TeamPlayersScreen(team: _team),
+                ),
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDDDDDD),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.black, width: 2.0),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.people, size: 20),
+                  SizedBox(width: 6),
+                  Text(
+                    'Players',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -331,42 +493,103 @@ class _TeamDetailScreenState extends State<TeamDetailScreen> {
   }
 }
 
-class _SelectCaptainDialog extends StatefulWidget {
-  final List<Player> players;
-  const _SelectCaptainDialog({required this.players});
+class _ColorPickerDialog extends StatefulWidget {
+  final Color initialColor;
+  const _ColorPickerDialog({required this.initialColor});
 
   @override
-  State<_SelectCaptainDialog> createState() => _SelectCaptainDialogState();
+  State<_ColorPickerDialog> createState() => _ColorPickerDialogState();
 }
 
-class _SelectCaptainDialogState extends State<_SelectCaptainDialog> {
-  Player? _selected;
+class _ColorPickerDialogState extends State<_ColorPickerDialog> {
+  late Color _selected;
+
+  final List<Color> _availableColors = [
+    Colors.red, Colors.pink, Colors.purple, Colors.deepPurple,
+    Colors.indigo, Colors.blue, Colors.lightBlue, Colors.cyan,
+    Colors.teal, Colors.green, Colors.lightGreen, Colors.lime,
+    Colors.yellow, Colors.amber, Colors.orange, Colors.deepOrange,
+    Colors.brown, Colors.grey, Colors.blueGrey, Colors.black,
+    Colors.white,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = widget.initialColor;
+  }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: const Color(0xFFF0F0F0),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         side: const BorderSide(color: Colors.black, width: 2),
       ),
-      title: const Text('Select Team Captain',
+      title: const Text('Pick Team Color',
           style: TextStyle(fontWeight: FontWeight.bold)),
       content: SizedBox(
         width: double.maxFinite,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: widget.players.map((player) {
-              return RadioListTile<Player>(
-                title: Text(player.name),
-                value: player,
-                groupValue: _selected,
-                activeColor: const Color(0xFF8B0000),
-                onChanged: (val) => setState(() => _selected = val),
-              );
-            }).toList(),
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              height: 60,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: _selected,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.black26),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                'PREVIEW',
+                style: TextStyle(
+                  color: _selected.computeLuminance() > 0.5 ? Colors.black : Colors.white,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 2,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Flexible(
+              child: GridView.builder(
+                shrinkWrap: true,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 5,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                ),
+                itemCount: _availableColors.length,
+                itemBuilder: (context, index) {
+                  final color = _availableColors[index];
+                  final isSelected = color.value == _selected.value;
+                  return GestureDetector(
+                    onTap: () => setState(() => _selected = color),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isSelected ? Colors.black : Colors.black12,
+                          width: isSelected ? 3 : 1,
+                        ),
+                        boxShadow: isSelected ? [
+                          BoxShadow(
+                            color: color.withOpacity(0.5),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          )
+                        ] : [],
+                      ),
+                      child: isSelected ? const Icon(Icons.check, color: Colors.white, size: 20) : null,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
       actions: [
@@ -375,11 +598,10 @@ class _SelectCaptainDialogState extends State<_SelectCaptainDialog> {
           child: const Text('Cancel'),
         ),
         ElevatedButton(
-          onPressed: _selected == null
-              ? null
-              : () => Navigator.pop(context, _selected),
+          onPressed: () => Navigator.pop(context, _selected),
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF8B0000),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           child: const Text('Confirm', style: TextStyle(color: Colors.white)),
         ),

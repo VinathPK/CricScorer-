@@ -31,7 +31,22 @@ class AppState extends ChangeNotifier {
     await Future.wait([
       fetchPlayers(),
       fetchTeams(),
+      fetchMatchHistory(),
     ]);
+  }
+
+  /// Clears all cached data — call on sign-out.
+  void reset() {
+    players = [];
+    teams = [];
+    matchHistory = [];
+    currentMatch = null;
+    _pendingPlayers.clear();
+    _pendingTeams.clear();
+    isLoadingPlayers = false;
+    isLoadingTeams = false;
+    isLoadingHistory = false;
+    notifyListeners();
   }
 
   // ═══════════════════════════════════════════════════
@@ -201,7 +216,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final raw = await _firebase.getMatchHistory();
-      debugPrint('Fetched ${raw.length} matches from history');
+      matchHistory = raw.map((m) => CricketMatch.fromMap(m)).toList();
+      debugPrint('Fetched ${matchHistory.length} matches from history');
     } catch (e) {
       debugPrint('Error fetching match history: $e');
     }

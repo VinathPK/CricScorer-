@@ -11,11 +11,34 @@ class FirebaseService {
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  // ─── Collection references ───────────────────────────────────────────────
-  CollectionReference get _players => _db.collection('players');
-  CollectionReference get _teams => _db.collection('teams');
-  CollectionReference get _playerStats => _db.collection('playerStats');
-  CollectionReference get _matchHistory => _db.collection('matchHistory');
+  String? _uid;
+
+  /// Must be called after login before any data operations.
+  void setUserId(String uid) {
+    _uid = uid;
+  }
+
+  void clearUserId() {
+    _uid = null;
+  }
+
+  // ─── Collection references (scoped under users/{uid}/) ──────────────────
+  CollectionReference get _players =>
+      _db.collection('users').doc(_uid!).collection('players');
+  CollectionReference get _teams =>
+      _db.collection('users').doc(_uid!).collection('teams');
+  CollectionReference get _playerStats =>
+      _db.collection('users').doc(_uid!).collection('playerStats');
+  CollectionReference get _matchHistory =>
+      _db.collection('users').doc(_uid!).collection('matchHistory');
+
+  // ─── Data Migration ─────────────────────────────────────────────────────
+  /// Migrates top-level collections into the current user's sub-collections.
+  /// Only migrates if the user has no existing data yet.
+  Future<void> migrateTopLevelData() async {
+    // Disabled data migration from old global collections. 
+    // This ensures every new account starts with unique, empty data.
+  }
 
   // ═════════════════════════════════════════════════════════════════════════
   // PLAYERS

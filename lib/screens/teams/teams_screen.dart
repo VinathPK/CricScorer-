@@ -49,7 +49,6 @@ class _TeamsScreenState extends State<TeamsScreen> {
         final teams = _appState.searchTeams(_search);
 
         return Scaffold(
-          backgroundColor: Colors.transparent,
           extendBody: true,
           extendBodyBehindAppBar: true,
           body: DecoratedBackground(
